@@ -27,12 +27,18 @@ jobs:
           curl -fsSL https://github.com/theos/sdks/archive/master.tar.gz | tar -xz -C "$THEOS/sdks" --strip-components=1 --wildcards '*/iPhoneOS16.5.sdk/*'
       - name: Build rootless
         working-directory: src
-        run: make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+        run: |
+          make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          mkdir -p ../out && mv packages/*.deb ../out/
+          dpkg-deb -c ../out/*_iphoneos-arm64.deb | grep './var/jb/Library/MobileSubstrate'
       - name: Build rootful
         working-directory: src
-        run: make clean package FINALPACKAGE=1
+        run: |
+          sed -i 's/^Architecture: .*/Architecture: iphoneos-arm/' control
+          make clean package FINALPACKAGE=1
+          mv packages/*.deb ../out/
       - name: Zip packages
-        run: zip -j chargekit_1.0.0.zip src/packages/*.deb
+        run: zip -j chargekit_1.0.0.zip out/*.deb
       - uses: actions/upload-artifact@v4
         with:
           name: chargekit
