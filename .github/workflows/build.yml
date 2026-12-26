@@ -1,0 +1,43 @@
+name: Build ChargeKit
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      THEOS: /opt/theos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack sources
+        run: unzip -q app.zip -d src
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync perl zip unzip curl git libz3-dev zstd
+      - name: Install Theos, toolchain and SDK
+        run: |
+          set -eo pipefail
+          sudo mkdir -p "$THEOS" && sudo chown "$USER" "$THEOS"
+          git clone --depth 1 --recursive --shallow-submodules https://github.com/theos/theos "$THEOS"
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          curl -fsSL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-$(uname -m).tar.xz" | tar -xJ -C "$THEOS/toolchain"
+          curl -fsSL https://github.com/theos/sdks/archive/master.tar.gz | tar -xz -C "$THEOS/sdks" --strip-components=1 --wildcards '*/iPhoneOS16.5.sdk/*'
+      - name: Build rootless
+        working-directory: src
+        run: make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+      - name: Build rootful
+        working-directory: src
+        run: make clean package FINALPACKAGE=1
+      - name: Zip packages
+        run: zip -j chargekit_1.0.0.zip src/packages/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chargekit
+          path: chargekit_1.0.0.zip
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: chargekit_1.0.0.zip
