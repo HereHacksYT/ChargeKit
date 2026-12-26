@@ -30,7 +30,8 @@ jobs:
         run: |
           make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
           mkdir -p ../out && mv packages/*.deb ../out/
-          dpkg-deb -c ../out/*_iphoneos-arm64.deb | grep './var/jb/Library/MobileSubstrate'
+          dpkg-deb -c ../out/*_iphoneos-arm64.deb | tee ../list.txt
+          grep 'var/jb/Library/MobileSubstrate' ../list.txt
       - name: Build rootful
         working-directory: src
         run: |
